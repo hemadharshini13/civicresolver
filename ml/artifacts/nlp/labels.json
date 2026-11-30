@@ -1,0 +1,14 @@
+{
+  "labels": [
+    "street_condition",
+    "sanitation",
+    "illegal_parking",
+    "blocked_road"
+  ],
+  "display": {
+    "street_condition": "Street Condition",
+    "sanitation": "Waste & Sanitation",
+    "illegal_parking": "Illegal Parking",
+    "blocked_road": "Blocked Road"
+  }
+}

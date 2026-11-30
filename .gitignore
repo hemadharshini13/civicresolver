@@ -1,0 +1,21 @@
+# python
+__pycache__/
+*.pyc
+.venv/
+backend/storage/
+backend/.env
+
+# ml
+ml/data/raw/
+ml/data/vision/
+ml/runs/
+ml/artifacts/nlp/model.safetensors
+*.pt
+!ml/artifacts/vision/civic_yolov8n.pt
+
+# web
+web/node_modules/
+web/dist/
+
+.DS_Store
+Thumbs.db

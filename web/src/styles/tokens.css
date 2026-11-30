@@ -1,0 +1,164 @@
+/* ---------------------------------------------------------------------------
+   CivicResolver design tokens
+   Dark: graphite with signal-amber chrome. Light: warm survey-paper.
+   Category hues validated (CVD + normal-vision) against both chart surfaces.
+--------------------------------------------------------------------------- */
+
+:root {
+  --font-sans: "IBM Plex Sans Variable", "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  --r-xs: 4px;
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --r-xl: 18px;
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --t-fast: 120ms;
+  --t-med: 220ms;
+  --t-slow: 420ms;
+
+  --sidebar-w: 240px;
+  --topbar-h: 56px;
+}
+
+/* ---------------------------------------------------------------- dark */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0a0c10;
+  --bg-grid: rgba(255, 255, 255, 0.025);
+  --surface-1: #111419;
+  --surface-2: #14181f;
+  --surface-3: #1a1f27;
+  --surface-hover: #1c222b;
+  --surface-sunken: #0d1014;
+  --overlay: rgba(5, 6, 9, 0.62);
+
+  --border: rgba(255, 255, 255, 0.075);
+  --border-strong: rgba(255, 255, 255, 0.13);
+  --border-focus: rgba(242, 179, 61, 0.55);
+
+  --text-1: #e9ebee;
+  --text-2: #a2a9b4;
+  --text-3: #6d7581;
+  --text-inverse: #0b0d10;
+
+  --accent: #f2b33d;
+  --accent-ink: #f5c25f;
+  --accent-soft: rgba(242, 179, 61, 0.12);
+  --accent-glow: rgba(242, 179, 61, 0.22);
+
+  --btn-primary-bg: #eef0f2;
+  --btn-primary-fg: #0b0d10;
+  --btn-primary-hover: #ffffff;
+
+  /* categorical (identity) */
+  --cat-street: #338ced;
+  --cat-sanitation: #00a888;
+  --cat-parking: #9887ef;
+  --cat-blocked: #e24d8b;
+  --series-5: #0aac23; /* 5th categorical slot, validated after the four categories */
+  --series-neutral: #6d7581;
+
+  /* priority bands (status semantics, always paired with a label) */
+  --p-critical: #eb5757;
+  --p-high: #f18a59;
+  --p-medium: #e3c14f;
+  --p-low: #7d8794;
+
+  --good: #3fb871;
+  --good-ink: #5fce8a;
+  --warn: #fbb315;
+  --bad: #eb5757;
+  --bad-ink: #ff7b7b;
+
+  /* charts */
+  --chart-grid: #232831;
+  --chart-axis: #3a414c;
+  --seq-0: #14233a;
+  --seq-1: #1b3a63;
+  --seq-2: #1f5596;
+  --seq-3: #2a72c8;
+  --seq-4: #4d95ec;
+  --seq-5: #8fbdf5;
+  --seq-hi-ink: #0b0d10; /* text on the strongest ramp steps (light in dark mode) */
+
+  --shadow-1: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-2: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 8px 24px -8px rgba(0, 0, 0, 0.6);
+  --shadow-pop: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 24px 60px -12px rgba(0, 0, 0, 0.75);
+
+  --spot: rgba(255, 255, 255, 0.055);
+  --spot-border: rgba(255, 255, 255, 0.22);
+  --skeleton: #1a1f26;
+  --map-filter: none;
+}
+
+/* ---------------------------------------------------------------- light */
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f3f2ee;
+  --bg-grid: rgba(30, 28, 20, 0.035);
+  --surface-1: #ffffff;
+  --surface-2: #fbfaf8;
+  --surface-3: #f4f3ef;
+  --surface-hover: #f6f5f1;
+  --surface-sunken: #eceae4;
+  --overlay: rgba(28, 26, 20, 0.32);
+
+  --border: rgba(24, 22, 15, 0.09);
+  --border-strong: rgba(24, 22, 15, 0.16);
+  --border-focus: rgba(176, 116, 10, 0.55);
+
+  --text-1: #15171b;
+  --text-2: #565d69;
+  --text-3: #8a909a;
+  --text-inverse: #ffffff;
+
+  --accent: #d8951b;
+  --accent-ink: #9a6406;
+  --accent-soft: rgba(216, 149, 27, 0.12);
+  --accent-glow: rgba(216, 149, 27, 0.2);
+
+  --btn-primary-bg: #16181c;
+  --btn-primary-fg: #ffffff;
+  --btn-primary-hover: #000000;
+
+  --cat-street: #257de0;
+  --cat-sanitation: #00b894;
+  --cat-parking: #6a4ce2;
+  --cat-blocked: #ee7fac;
+  --series-5: #008a17;
+  --series-neutral: #9aa0a8;
+
+  --p-critical: #d93b3b;
+  --p-high: #e8743f;
+  --p-medium: #d2a514;
+  --p-low: #8d95a0;
+
+  --good: #18924a;
+  --good-ink: #0f7a3b;
+  --warn: #c98a0b;
+  --bad: #d93b3b;
+  --bad-ink: #b52626;
+
+  --chart-grid: #ecebe6;
+  --chart-axis: #c9c7bf;
+  --seq-0: #eef4fd;
+  --seq-1: #cce3fd;
+  --seq-2: #9dc8f7;
+  --seq-3: #519ced;
+  --seq-4: #2370cd;
+  --seq-5: #0f4a96;
+  --seq-hi-ink: #ffffff;
+
+  --shadow-1: 0 1px 2px rgba(30, 25, 10, 0.06), 0 0 0 1px rgba(30, 25, 10, 0.02);
+  --shadow-2: 0 1px 2px rgba(30, 25, 10, 0.05), 0 12px 28px -12px rgba(30, 25, 10, 0.18);
+  --shadow-pop: 0 0 0 1px rgba(24, 22, 15, 0.08), 0 24px 60px -16px rgba(30, 25, 10, 0.3);
+
+  --spot: rgba(216, 149, 27, 0.06);
+  --spot-border: rgba(176, 116, 10, 0.35);
+  --skeleton: #ebe9e3;
+}

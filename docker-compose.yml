@@ -1,0 +1,36 @@
+# Production-style stack: PostGIS + API (serves the built dashboard).
+#   docker compose up --build
+# Models are mounted from ./ml/artifacts, train them first (see README).
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_USER: civic
+      POSTGRES_PASSWORD: civic
+      POSTGRES_DB: civicresolver
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U civic"]
+      interval: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      CR_DATABASE_URL: postgresql+psycopg://civic:civic@db:5432/civicresolver
+      CR_DEVICE: cpu
+    volumes:
+      - ./ml/artifacts:/app/ml/artifacts:ro
+      - uploads:/app/backend/storage/uploads
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  uploads:
