@@ -73,7 +73,7 @@ Open http://localhost:5173. API docs are at http://localhost:8000/docs.
 
 Continuous deployment: every push to `main` goes live without manual steps.
 
-- **API:** Render redeploys itself when it sees a new commit on `main`.
+- **API:** Render redeploys itself when it sees a new commit on `main`. Commits that only touch `web/`, `.github/` or Markdown files are skipped.
 - **Dashboard:** `.github/workflows/deploy-web.yml` builds `web/` and publishes it to Netlify whenever a push touches `web/`. It needs the repository secrets `NETLIFY_AUTH_TOKEN`, `NETLIFY_SITE_ID` and `VITE_MAPTILER_KEY`.
 
 Free-tier behaviour to know about:
