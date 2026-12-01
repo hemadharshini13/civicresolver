@@ -42,7 +42,7 @@ jobs:
           VITE_MAPTILER_KEY: ${{ secrets.VITE_MAPTILER_KEY }}
 
       - name: Publish to Netlify
-        run: npx --yes netlify-cli@latest deploy --prod --dir dist --site "$NETLIFY_SITE_ID" --message "${GITHUB_SHA::7}"
+        run: npx --yes netlify-cli@latest deploy --prod --no-build --dir dist --site "$NETLIFY_SITE_ID" --message "${GITHUB_SHA::7}"
         env:
           NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
           NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
