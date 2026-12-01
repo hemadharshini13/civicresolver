@@ -1,0 +1,5 @@
+# Proxy API and media to the Render backend (same-origin for the browser, no CORS)
+/api/*     https://civicresolver-api.onrender.com/api/:splat     200
+/media/*   https://civicresolver-api.onrender.com/media/:splat   200
+# Single-page app routes
+/*         /index.html   200

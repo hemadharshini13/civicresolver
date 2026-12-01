@@ -25,7 +25,7 @@
 .map-zoom {
   position: absolute;
   right: 14px;
-  bottom: 28px;
+  bottom: 84px; /* clear of the hosting badge and attribution */
   z-index: 500;
   display: flex;
   flex-direction: column;

@@ -39,7 +39,7 @@ const SAMPLES: { label: string; text: string; lat: number; lon: number; photo?: 
     text: "Community bin near Ukkadam bus stand is overflowing for 4 days, waste spilling on the road and dogs spreading it. Smell is unbearable.",
     lat: 10.98845,
     lon: 76.96245,
-    photo: "/media/seed/waste_03.jpg",
+    photo: "/media/seed/waste_04.jpg",
   },
   {
     label: "Car blocking gate",
@@ -61,7 +61,7 @@ const SAMPLES: { label: string; text: string; lat: number; lon: number; photo?: 
     photo: "/media/seed/crack_03.jpg",
   },
 ];
-const SAMPLE_PHOTOS = ["pothole_00", "pothole_04", "crack_01", "crack_07", "waste_00", "waste_09"].map((n) => `/media/seed/${n}.jpg`);
+const SAMPLE_PHOTOS = ["pothole_00", "pothole_04", "crack_01", "crack_07", "waste_04", "waste_05"].map((n) => `/media/seed/${n}.jpg`);
 
 const draftIcon = L.divIcon({ className: "", iconSize: [22, 22], iconAnchor: [11, 22], html: '<div class="draft-pin"></div>' });
 
@@ -94,6 +94,7 @@ export default function Intake() {
   const [committed, setCommitted] = useState(false);
   const [stage, setStage] = useState(-1);
   const [drag, setDrag] = useState(false);
+  const [photoLoading, setPhotoLoading] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -120,7 +121,13 @@ export default function Intake() {
     setText(s.text);
     setPos([s.lat, s.lon]);
     setResult(null);
-    setFile(s.photo ? await urlToFile(s.photo).catch(() => null) : null);
+    if (!s.photo) return setFile(null);
+    setPhotoLoading(true);
+    try {
+      setFile(await urlToFile(s.photo).catch(() => null));
+    } finally {
+      setPhotoLoading(false);
+    }
   };
 
   const run = async (dry: boolean) => {
@@ -245,7 +252,18 @@ export default function Intake() {
                     <ImagePlus size={12} /> Held-out test photos
                   </span>
                   {SAMPLE_PHOTOS.map((u) => (
-                    <button key={u} className="thumb" onClick={async () => setFile(await urlToFile(u))}>
+                    <button
+                      key={u}
+                      className="thumb"
+                      onClick={async () => {
+                        setPhotoLoading(true);
+                        try {
+                          setFile(await urlToFile(u));
+                        } finally {
+                          setPhotoLoading(false);
+                        }
+                      }}
+                    >
                       <img src={u} alt="" />
                     </button>
                   ))}
@@ -302,11 +320,11 @@ export default function Intake() {
               <button className="btn ghost" onClick={reset}>
                 Clear
               </button>
-              <button className="btn" onClick={() => run(true)} disabled={!!busy}>
+              <button className="btn" onClick={() => run(true)} disabled={!!busy || photoLoading}>
                 {busy === "dry" ? <span className="spinner" /> : <FileSearch />}
                 Analyse only
               </button>
-              <button className="btn accent" onClick={() => run(false)} disabled={!!busy}>
+              <button className="btn accent" onClick={() => run(false)} disabled={!!busy || photoLoading}>
                 {busy === "submit" ? <span className="spinner" /> : <Check />}
                 Submit report
               </button>

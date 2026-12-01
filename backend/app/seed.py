@@ -33,6 +33,7 @@ from corpus import AMBIGUOUS, ISSUES, compose  # noqa: E402
 
 DEMO = PROJECT_DIR / "ml" / "data" / "demo"
 CAT_W = {"street_condition": 0.34, "sanitation": 0.31, "illegal_parking": 0.15, "blocked_road": 0.20}
+STREET_LIKE_WASTE = {"waste_01", "waste_04", "waste_05", "waste_14", "waste_18"}
 PHOTO_POOL = {"street_condition": ["pothole", "road_crack"], "sanitation": ["waste"]}
 # share of complaints by hour of day: quiet overnight, morning commute and evening peaks
 HOURLY = [1, 0.6, 0.4, 0.3, 0.4, 0.9, 2.2, 4.2, 6.5, 7.4, 7.0, 6.2, 5.4, 4.8, 4.6, 4.9, 5.6, 6.6, 7.2, 6.4, 5.0, 3.6, 2.4, 1.5]
@@ -90,6 +91,8 @@ def main():
         for p in sorted(cls_dir.glob("*.jpg")):
             dst = cfg.media_dir / "seed" / p.name
             shutil.copy(p, dst)
+            if cls_dir.name == "waste" and p.stem not in STREET_LIKE_WASTE:
+                continue  # dataset also has studio shots of fruit/products; citizens don't send those
             photos.setdefault(cls_dir.name, []).append((dst, f"/media/seed/{p.name}"))
 
     reg = Registry(cfg.artifacts_dir, cfg.device)
