@@ -180,19 +180,53 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(path, init);
-  if (!res.ok) {
-    let msg = res.statusText;
-    try {
-      const body = await res.json();
-      msg = typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail ?? body);
-    } catch {
-      /* not json */
-    }
-    throw new ApiError(res.status, msg);
+/* Free-tier hosts sleep when idle and take 30 to 60 s to wake. Reads retry with backoff
+   while the backend boots; writes are never retried (they may already have been applied). */
+const WAKE_STATUSES = new Set([502, 503, 504]);
+const WAKE_BUDGET_MS = 120_000;
+let waking = false;
+function setWaking(v: boolean) {
+  if (v !== waking) {
+    waking = v;
+    window.dispatchEvent(new CustomEvent("cr-api-waking", { detail: v }));
   }
-  return res.json() as Promise<T>;
+}
+export const isWaking = () => waking;
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const retryable = !init?.method || init.method === "GET";
+  const started = Date.now();
+  let delay = 1500;
+  for (;;) {
+    let res: Response | null = null;
+    try {
+      res = await fetch(path, init);
+    } catch {
+      res = null; // network error: backend asleep or unreachable
+    }
+    const asleep = res === null || WAKE_STATUSES.has(res.status);
+    if (asleep && retryable && Date.now() - started < WAKE_BUDGET_MS) {
+      setWaking(true);
+      await new Promise((r) => setTimeout(r, delay));
+      delay = Math.min(delay * 1.5, 6000);
+      continue;
+    }
+    if (res === null) {
+      throw new ApiError(0, "Cannot reach the API server");
+    }
+    if (!asleep) setWaking(false);
+    if (!res.ok) {
+      let msg = res.statusText;
+      try {
+        const body = await res.json();
+        msg = typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail ?? body);
+      } catch {
+        /* not json */
+      }
+      throw new ApiError(res.status, msg);
+    }
+    return res.json() as Promise<T>;
+  }
 }
 
 const qs = (p: Record<string, string | number | undefined | null>) => {
@@ -204,7 +238,7 @@ const qs = (p: Record<string, string | number | undefined | null>) => {
 
 export const api = {
   health: () =>
-    request<{ status: string; version: string; database: string; models: Record<string, boolean>; device: string }>(
+    request<{ status: string; version: string; database: string; models: Record<string, boolean>; device: string; runtime?: string }>(
       "/api/health"
     ),
   meta: () => request<Meta>("/api/meta"),

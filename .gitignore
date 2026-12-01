@@ -19,3 +19,7 @@ web/dist/
 
 .DS_Store
 Thumbs.db
+
+# local env
+web/.env
+web/.env.local

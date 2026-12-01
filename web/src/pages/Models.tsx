@@ -75,6 +75,12 @@ function TextModel({ m, ready }: { m: any; ready: boolean }) {
                 ["Max sequence", `${m.hyperparameters.max_len} tokens`],
                 ["Corpus", `${m.dataset.rows.toLocaleString()} rows, ${(m.dataset.label_noise * 100).toFixed(0)}% label noise`],
                 ["Leakage control", m.dataset.leakage_fix],
+                ...(m.serving
+                  ? ([
+                      ["Serving build", `${m.serving.runtime}, ${m.serving.size_mb} MB`],
+                      ["Serving accuracy", `${pct(m.serving.test_accuracy, 1)} test · ${pct(m.serving.field_accuracy, 1)} field`],
+                    ] as [string, React.ReactNode][])
+                  : []),
               ]}
             />
           </div>

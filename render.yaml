@@ -1,0 +1,22 @@
+# Render Blueprint: CivicResolver API on the free plan.
+# Serves int8 ONNX models on CPU (no PyTorch) to fit the 512 MB free instance.
+# The disk is ephemeral: on every boot the bundled demo snapshot is restored.
+services:
+  - type: web
+    name: civicresolver-api
+    runtime: python
+    plan: free
+    region: singapore
+    buildCommand: pip install -r backend/requirements-serve.txt
+    startCommand: cd backend && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.10
+      - key: CR_ENVIRONMENT
+        value: production
+      - key: CR_RUNTIME
+        value: onnx
+      - key: CR_THREADS
+        value: "1"

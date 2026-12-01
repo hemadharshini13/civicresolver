@@ -192,6 +192,13 @@ def main():
                               message="Status assigned to in progress", data={"to": "in_progress"}))
     for iss in issues:
         rescore(db, iss, ops, now)
+    # reference time for app.bootstrap, which shifts a restored snapshot to "now"
+    from .models import Setting
+    meta = db.get(Setting, "snapshot")
+    if meta:
+        meta.value = {"generated_at": now.isoformat()}
+    else:
+        db.add(Setting(key="snapshot", value={"generated_at": now.isoformat()}))
     db.commit()
 
     from .models import Report

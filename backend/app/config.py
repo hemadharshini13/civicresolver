@@ -18,8 +18,11 @@ class Settings(BaseSettings):
     database_url: str = f"sqlite:///{(BACKEND_DIR / 'storage' / 'civicresolver.db').as_posix()}"
     media_dir: Path = BACKEND_DIR / "storage" / "uploads"
     artifacts_dir: Path = PROJECT_DIR / "ml" / "artifacts"
+    # JSON list in env, e.g. CR_CORS_ORIGINS=["https://civicresolver.netlify.app"]
     cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
     device: str = "auto"  # auto | cpu | cuda
+    runtime: str = "auto"  # auto | torch | onnx  (auto = torch when installed, else onnx)
+    demo_snapshot: bool = True  # restore the bundled demo database when the DB is empty
 
     # operational defaults (runtime-editable copies live in the settings table)
     cluster_radius_m: float = 100.0

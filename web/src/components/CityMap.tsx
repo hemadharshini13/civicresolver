@@ -5,13 +5,26 @@ import type { Issue, Poi, Report } from "../lib/api";
 import { BAND, CATEGORY, bandOf } from "../lib/format";
 import { useTheme } from "../lib/theme";
 
-// Esri canvas basemaps: muted, keyless, and a separate label layer so pins sit between them.
+// Basemaps. With VITE_MAPTILER_KEY set (free tier, restrict it to your domain in the MapTiler
+// dashboard) the MapTiler "Dataviz" styles are used; labels are baked into the tiles.
+// Without a key, Esri's keyless canvas basemaps are used, with labels on their own layer.
+const MAPTILER_KEY = import.meta.env.VITE_MAPTILER_KEY as string | undefined;
 const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas";
-const TILES = {
-  dark: { base: `${ESRI}/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}`, labels: `${ESRI}/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}` },
-  light: { base: `${ESRI}/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}`, labels: `${ESRI}/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}` },
-};
-const ATTR = 'Tiles &copy; Esri, HERE, Garmin &middot; &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+type Tiles = { base: string; labels?: string };
+const TILES: Record<"dark" | "light", Tiles> = MAPTILER_KEY
+  ? {
+      dark: { base: `https://api.maptiler.com/maps/dataviz-dark/256/{z}/{x}/{y}{r}.png?key=${MAPTILER_KEY}` },
+      light: { base: `https://api.maptiler.com/maps/dataviz/256/{z}/{x}/{y}{r}.png?key=${MAPTILER_KEY}` },
+    }
+  : {
+      dark: { base: `${ESRI}/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}`, labels: `${ESRI}/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}` },
+      light: { base: `${ESRI}/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}`, labels: `${ESRI}/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}` },
+    };
+const OSM = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+const ATTR = MAPTILER_KEY
+  ? `<a href="https://www.maptiler.com/copyright/">&copy; MapTiler</a> ${OSM}`
+  : `Tiles &copy; Esri, HERE, Garmin &middot; ${OSM}`;
+const NATIVE_MAX = MAPTILER_KEY ? 19 : 16;
 
 const CAT_GLYPH: Record<string, string> = {
   street_condition: '<path d="M4 20 9 4M20 20 15 4M12 6v2m0 4v2m0 4v2"/>',
@@ -121,10 +134,12 @@ export function CityMap({
 
   return (
     <MapContainer center={center} zoom={zoom} className={`citymap ${className}`} zoomControl={false} attributionControl preferCanvas={false}>
-      <TileLayer key={theme} url={TILES[theme].base} attribution={ATTR} maxNativeZoom={16} maxZoom={19} />
-      <Pane name="labels" style={{ zIndex: 380, pointerEvents: "none" }}>
-        <TileLayer key={theme + "-l"} url={TILES[theme].labels} maxNativeZoom={16} maxZoom={19} opacity={0.85} />
-      </Pane>
+      <TileLayer key={theme} url={TILES[theme].base} attribution={ATTR} maxNativeZoom={NATIVE_MAX} maxZoom={19} />
+      {TILES[theme].labels && (
+        <Pane name="labels" style={{ zIndex: 380, pointerEvents: "none" }}>
+          <TileLayer key={theme + "-l"} url={TILES[theme].labels!} maxNativeZoom={NATIVE_MAX} maxZoom={19} opacity={0.85} />
+        </Pane>
+      )}
       <InvalidateOnResize />
       {onMapClick && <ClickCapture onClick={onMapClick} />}
       <FlyTo target={flyTo ?? null} zoom={flyZoom} />

@@ -5,13 +5,21 @@ Two detectors run on every photo:
   context  COCO-pretrained YOLOv8n; vehicles provide parking / obstruction evidence
 
 Detections are mapped into category evidence that the fusion layer consumes.
+
+Runtimes
+  torch  Ultralytics on CUDA/CPU (local development, training machine)
+  onnx   onnxruntime CPU with NumPy pre/post-processing (production; no PyTorch)
 """
 from __future__ import annotations
 
+import json
 import logging
+import os
 import threading
 import time
 from pathlib import Path
+
+import numpy as np
 
 log = logging.getLogger("civicresolver.vision")
 
@@ -30,36 +38,132 @@ CONTEXT_MAP = {
     "potted plant": {"blocked_road": 0.15},
 }
 
+# (label, confidence, [x0, y0, x1, y1] normalised to the original image)
+Det = tuple[str, float, list[float]]
+
+
+def torch_available() -> bool:
+    try:
+        import torch  # noqa: F401
+        import ultralytics  # noqa: F401
+        return True
+    except ImportError:
+        return False
+
+
+class _TorchYolo:
+    def __init__(self, weights: Path, device):
+        from ultralytics import YOLO
+
+        self.model, self.device = YOLO(str(weights)), device
+
+    def predict(self, path: Path, conf: float, imgsz: int) -> list[Det]:
+        r = self.model.predict(str(path), conf=conf, imgsz=imgsz, device=self.device, verbose=False)[0]
+        h, w = r.orig_shape
+        out = []
+        for b in r.boxes:
+            x0, y0, x1, y1 = b.xyxy[0].tolist()
+            out.append((r.names[int(b.cls)], float(b.conf), [x0 / w, y0 / h, x1 / w, y1 / h]))
+        return out
+
+
+def _nms(boxes: np.ndarray, scores: np.ndarray, iou: float) -> list[int]:
+    order = scores.argsort()[::-1]
+    keep: list[int] = []
+    area = (boxes[:, 2] - boxes[:, 0]) * (boxes[:, 3] - boxes[:, 1])
+    while order.size:
+        i = int(order[0])
+        keep.append(i)
+        xx0 = np.maximum(boxes[i, 0], boxes[order[1:], 0])
+        yy0 = np.maximum(boxes[i, 1], boxes[order[1:], 1])
+        xx1 = np.minimum(boxes[i, 2], boxes[order[1:], 2])
+        yy1 = np.minimum(boxes[i, 3], boxes[order[1:], 3])
+        inter = np.clip(xx1 - xx0, 0, None) * np.clip(yy1 - yy0, 0, None)
+        ovr = inter / (area[i] + area[order[1:]] - inter + 1e-9)
+        order = order[1:][ovr <= iou]
+    return keep
+
+
+class _OnnxYolo:
+    """YOLOv8 ONNX head: output (1, 4 + classes, anchors), boxes as cx, cy, w, h in input pixels."""
+
+    def __init__(self, weights: Path):
+        import onnxruntime as ort
+
+        opts = ort.SessionOptions()
+        opts.intra_op_num_threads = int(os.getenv("CR_THREADS", "1"))
+        self.sess = ort.InferenceSession(str(weights), opts, providers=["CPUExecutionProvider"])
+        self.input = self.sess.get_inputs()[0]
+        self.size = int(self.input.shape[2])
+        self.names = {int(k): v for k, v in json.loads(weights.with_suffix(".names.json").read_text()).items()}
+
+    def predict(self, path: Path, conf: float, imgsz: int) -> list[Det]:
+        from PIL import Image
+
+        img = Image.open(path).convert("RGB")
+        w, h = img.size
+        s = self.size
+        r = min(s / w, s / h)
+        nw, nh = round(w * r), round(h * r)
+        px, py = (s - nw) / 2, (s - nh) / 2
+        canvas = Image.new("RGB", (s, s), (114, 114, 114))
+        canvas.paste(img.resize((nw, nh), Image.BILINEAR), (round(px - 0.1), round(py - 0.1)))
+        x = (np.asarray(canvas, dtype=np.float32) / 255.0).transpose(2, 0, 1)[None]
+
+        pred = self.sess.run(None, {self.input.name: x})[0][0].T  # (anchors, 4 + classes)
+        cls_scores = pred[:, 4:]
+        cls = cls_scores.argmax(1)
+        score = cls_scores[np.arange(len(cls)), cls]
+        m = score >= conf
+        if not m.any():
+            return []
+        b, score, cls = pred[m, :4], score[m], cls[m]
+        xyxy = np.stack([b[:, 0] - b[:, 2] / 2, b[:, 1] - b[:, 3] / 2,
+                         b[:, 0] + b[:, 2] / 2, b[:, 1] + b[:, 3] / 2], 1)
+        xyxy[:, [0, 2]] = ((xyxy[:, [0, 2]] - px) / r).clip(0, w)
+        xyxy[:, [1, 3]] = ((xyxy[:, [1, 3]] - py) / r).clip(0, h)
+        out: list[Det] = []
+        for c in np.unique(cls):  # class-wise NMS, as Ultralytics does
+            idx = np.where(cls == c)[0]
+            for k in _nms(xyxy[idx], score[idx], 0.45)[:50]:
+                j = idx[k]
+                x0, y0, x1, y1 = xyxy[j].tolist()
+                out.append((self.names[int(c)], float(score[j]), [x0 / w, y0 / h, x1 / w, y1 / h]))
+        return out
+
 
 class VisionDetector:
-    def __init__(self, civic_weights: Path, context_weights: Path, device: str = "auto"):
+    def __init__(self, civic_weights: Path, context_weights: Path, device: str = "auto", runtime: str = "auto"):
         self.civic_weights, self.context_weights = civic_weights, context_weights
-        self.device_pref = device
+        self.device_pref, self.runtime_pref = device, runtime
         self._lock = threading.Lock()
         self.ready = False
         self.context_ready = False
+        self.runtime = "none"
         self.error: str | None = None
 
     def load(self) -> None:
         try:
-            from ultralytics import YOLO
-            import torch
+            use_torch = self.runtime_pref == "torch" or (
+                self.runtime_pref == "auto" and torch_available() and self.civic_weights.exists())
+            if use_torch:
+                import torch
 
-            self.device = 0 if (self.device_pref in ("auto", "cuda") and torch.cuda.is_available()) else "cpu"
-            self.civic = YOLO(str(self.civic_weights))
+                device = 0 if (self.device_pref in ("auto", "cuda") and torch.cuda.is_available()) else "cpu"
+                self.civic = _TorchYolo(self.civic_weights, device)
+                if self.context_weights.exists():
+                    self.context = _TorchYolo(self.context_weights, device)
+                    self.context_ready = True
+                self.runtime = "torch"
+            else:
+                self.civic = _OnnxYolo(self.civic_weights.with_suffix(".onnx"))
+                ctx = self.context_weights.with_suffix(".onnx")
+                if ctx.exists():
+                    self.context = _OnnxYolo(ctx)
+                    self.context_ready = True
+                self.runtime = "onnx"
             self.ready = True
-            if not self.context_weights.exists():
-                # COCO base weights are not committed; Ultralytics fetches them on first use
-                import shutil
-
-                self.context_weights.parent.mkdir(parents=True, exist_ok=True)
-                YOLO("yolov8n.pt")
-                if Path("yolov8n.pt").exists():
-                    shutil.move("yolov8n.pt", self.context_weights)
-            if self.context_weights.exists():
-                self.context = YOLO(str(self.context_weights))
-                self.context_ready = True
-            log.info("vision models loaded (context=%s)", self.context_ready)
+            log.info("vision models loaded (runtime=%s, context=%s)", self.runtime, self.context_ready)
         except Exception as exc:  # pragma: no cover
             self.error = f"{type(exc).__name__}: {exc}"
             log.exception("vision model failed to load")
@@ -70,26 +174,16 @@ class VisionDetector:
         t0 = time.perf_counter()
         dets: list[dict] = []
         with self._lock:
-            r = self.civic.predict(str(image_path), conf=min_conf, imgsz=416, device=self.device, verbose=False)[0]
-            h, w = r.orig_shape
-            for b in r.boxes:
-                cls = r.names[int(b.cls)]
-                x0, y0, x1, y1 = b.xyxy[0].tolist()
-                dets.append({"label": cls, "source": "civic", "conf": round(float(b.conf), 3),
-                             "box": [round(x0 / w, 4), round(y0 / h, 4), round(x1 / w, 4), round(y1 / h, 4)],
-                             "category": CIVIC_MAP.get(cls)})
+            for label, conf, box in self.civic.predict(image_path, min_conf, 416):
+                dets.append({"label": label, "source": "civic", "conf": round(conf, 3),
+                             "box": [round(v, 4) for v in box], "category": CIVIC_MAP.get(label)})
             if self.context_ready:
-                r2 = self.context.predict(str(image_path), conf=max(min_conf, 0.35), imgsz=640,
-                                          device=self.device, verbose=False)[0]
-                for b in r2.boxes:
-                    cls = r2.names[int(b.cls)]
-                    if cls not in CONTEXT_MAP:
+                for label, conf, box in self.context.predict(image_path, max(min_conf, 0.35), 416):
+                    if label not in CONTEXT_MAP:
                         continue
-                    x0, y0, x1, y1 = b.xyxy[0].tolist()
-                    top = max(CONTEXT_MAP[cls], key=CONTEXT_MAP[cls].get)
-                    dets.append({"label": cls, "source": "context", "conf": round(float(b.conf), 3),
-                                 "box": [round(x0 / w, 4), round(y0 / h, 4), round(x1 / w, 4), round(y1 / h, 4)],
-                                 "category": top})
+                    top = max(CONTEXT_MAP[label], key=CONTEXT_MAP[label].get)
+                    dets.append({"label": label, "source": "context", "conf": round(conf, 3),
+                                 "box": [round(v, 4) for v in box], "category": top})
         evidence: dict[str, float] = {}
         for d in dets:
             weights = {d["category"]: 1.0} if d["source"] == "civic" else CONTEXT_MAP[d["label"]]

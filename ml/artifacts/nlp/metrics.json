@@ -359,5 +359,16 @@
     "sanitation",
     "illegal_parking",
     "blocked_road"
-  ]
+  ],
+  "serving": {
+    "runtime": "onnxruntime CPU, dynamic int8 quantisation",
+    "size_mb": 67.4,
+    "test_accuracy": 0.922,
+    "test_macro_f1": 0.9221,
+    "field_accuracy": 0.9318,
+    "latency_ms_1thread": {
+      "p50": 33.83,
+      "p95": 49.95
+    }
+  }
 }

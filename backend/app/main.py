@@ -9,6 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .api import issues, reports, settings, stats
+from .bootstrap import restore_snapshot_if_empty
 from .config import PROJECT_DIR, get_settings
 from .db import init_db, is_postgres
 from .services.pipeline import Registry
@@ -19,8 +20,10 @@ cfg = get_settings()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    if cfg.demo_snapshot:
+        restore_snapshot_if_empty()
     init_db()
-    reg = Registry(cfg.artifacts_dir, cfg.device)
+    reg = Registry(cfg.artifacts_dir, cfg.device, cfg.runtime)
     reg.load()
     app.state.registry = reg
     yield
@@ -43,6 +46,7 @@ def health():
         "database": "postgis" if is_postgres else "sqlite",
         "models": {"text": reg.text.ready, "vision": reg.vision.ready, "context": reg.vision.context_ready},
         "device": getattr(reg.text, "device", "n/a"),
+        "runtime": reg.text.runtime,
     }
 
 

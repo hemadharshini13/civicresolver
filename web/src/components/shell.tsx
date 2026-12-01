@@ -15,7 +15,7 @@ import {
   SlidersHorizontal,
   Sun,
 } from "lucide-react";
-import { api, type Issue } from "../lib/api";
+import { api, isWaking, type Issue } from "../lib/api";
 import { CATEGORY } from "../lib/format";
 import { useAsync, useHotkey, useInterval } from "../lib/hooks";
 import { useTheme } from "../lib/theme";
@@ -112,7 +112,7 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
               {state === "ok" ? "All systems normal" : state === "down" ? "API unreachable" : "Degraded"}
             </span>
             <span className="faint">
-              {h ? `${h.database === "postgis" ? "PostGIS" : "SQLite"} · ${h.device === "cuda" ? "GPU inference" : "CPU inference"}` : "Checking"}
+              {h ? `${h.database === "postgis" ? "PostGIS" : "SQLite"} · ${h.device === "cuda" ? "GPU inference" : h.runtime === "onnx" ? "ONNX CPU inference" : "CPU inference"}` : "Checking"}
             </span>
           </div>
         </div>
@@ -286,6 +286,31 @@ function CommandPalette({ onClose }: { onClose: () => void }) {
   );
 }
 
+function WakeBanner() {
+  const [on, setOn] = useState(isWaking());
+  const [secs, setSecs] = useState(0);
+  useEffect(() => {
+    const h = (e: Event) => setOn((e as CustomEvent<boolean>).detail);
+    window.addEventListener("cr-api-waking", h);
+    return () => window.removeEventListener("cr-api-waking", h);
+  }, []);
+  useEffect(() => {
+    if (!on) return setSecs(0);
+    const id = setInterval(() => setSecs((s) => s + 1), 1000);
+    return () => clearInterval(id);
+  }, [on]);
+  if (!on) return null;
+  return (
+    <div className="wake-banner" role="status">
+      <span className="spinner" />
+      <span>
+        <b>Starting the analysis server.</b> The free hosting tier sleeps when idle; the first request takes up to a minute.
+      </span>
+      <span className="faint tnum">{secs}s</span>
+    </div>
+  );
+}
+
 export function AppShell() {
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem("cr-sidebar") === "1");
   const [palette, setPalette] = useState(false);
@@ -323,6 +348,7 @@ export function AppShell() {
       <Sidebar collapsed={collapsed} onToggle={toggle} />
       <div className="main">
         <Topbar onSearch={() => setPalette(true)} />
+        <WakeBanner />
         <div className="content" ref={contentRef} data-route={loc.pathname.split("/")[1] || "home"}>
           <Outlet />
         </div>

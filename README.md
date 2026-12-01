@@ -63,6 +63,26 @@ cd ..\web; npm install; npm run dev
 
 Open http://localhost:5173. API docs are at http://localhost:8000/docs.
 
+## Free hosting: Netlify + Render
+
+| Part | Host | Notes |
+|---|---|---|
+| Dashboard | Netlify (free) | static build of `web/`; `/api/*` and `/media/*` are proxied to Render by `web/public/_redirects`, so no CORS setup is needed |
+| API | Render (free web service) | `render.yaml` blueprint; serves int8 ONNX models on CPU with no PyTorch, about 280 MB RAM, within the 512 MB limit |
+| Maps | MapTiler (free key) | set `VITE_MAPTILER_KEY` at build time and restrict the key to your Netlify domain; without a key, keyless Esri tiles are used |
+
+Free-tier behaviour to know about:
+
+- **Sleep after 15 minutes idle.** Render's free tier sleeps the API, and the first request afterwards takes 30 to 60 s. The dashboard shows a "Starting the analysis server" banner and retries reads automatically.
+- **Disk resets on restart.** On every boot the API restores the bundled demo database (`backend/snapshot/demo.db`) and shifts its timestamps to the current time. Reports submitted on the hosted demo do not survive a restart. Point `CR_DATABASE_URL` at a hosted Postgres (for example Neon's free tier, which supports PostGIS) for persistence.
+
+Rebuild the serving models after retraining:
+
+```powershell
+& $py ml\export_onnx.py          # DistilBERT -> int8 ONNX (re-evaluated), YOLO -> ONNX
+cd backend; $env:CR_DATABASE_URL="sqlite:///$PWD/snapshot/demo.db"; & $py -m app.seed --reset   # refresh demo snapshot
+```
+
 ## Models
 
 | | Text classifier | Vision detector |

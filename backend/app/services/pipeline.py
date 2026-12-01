@@ -60,10 +60,10 @@ def make_title(text: str, category: str) -> str:
 class Registry:
     """Holds loaded models; created once at startup."""
 
-    def __init__(self, artifacts: Path, device: str = "auto"):
-        self.text = TextClassifier(artifacts / "nlp", device)
+    def __init__(self, artifacts: Path, device: str = "auto", runtime: str = "auto"):
+        self.text = TextClassifier(artifacts / "nlp", device, runtime)
         self.vision = VisionDetector(artifacts / "vision" / "civic_yolov8n.pt",
-                                     artifacts / "vision" / "base" / "yolov8n.pt", device)
+                                     artifacts / "vision" / "base" / "yolov8n.pt", device, runtime)
 
     def load(self) -> None:
         self.text.load()

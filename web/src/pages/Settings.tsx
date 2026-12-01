@@ -218,7 +218,7 @@ export default function Settings() {
                 <dt>Database engine</dt>
                 <dd>{health.data?.database === "postgis" ? "PostgreSQL + PostGIS (ST_DWithin)" : "SQLite (development, haversine)"}</dd>
                 <dt>Inference device</dt>
-                <dd>{health.data?.device === "cuda" ? "CUDA GPU" : "CPU"}</dd>
+                <dd>{health.data?.device === "cuda" ? "CUDA GPU (PyTorch)" : health.data?.runtime === "onnx" ? "CPU (ONNX Runtime, int8 text model)" : "CPU"}</dd>
                 <dt>Text model</dt>
                 <dd>{health.data?.models.text ? "Loaded" : "Missing"}</dd>
                 <dt>Vision models</dt>
