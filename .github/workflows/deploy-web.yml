@@ -1,0 +1,48 @@
+# Builds the dashboard and publishes it to Netlify on every push to main that touches it.
+# The API on Render redeploys itself from the same push (auto-deploy on new commits).
+#
+# Repository secrets:
+#   NETLIFY_AUTH_TOKEN  personal access token (Netlify > User settings > Applications)
+#   NETLIFY_SITE_ID     id of the civicresolver site
+#   VITE_MAPTILER_KEY   MapTiler key for the map tiles (optional; falls back to Esri)
+name: Deploy dashboard
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "web/**"
+      - ".github/workflows/deploy-web.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-web
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - run: npm ci
+
+      - name: Build
+        run: npm run build
+        env:
+          VITE_MAPTILER_KEY: ${{ secrets.VITE_MAPTILER_KEY }}
+
+      - name: Publish to Netlify
+        run: npx --yes netlify-cli@latest deploy --prod --dir dist --site "$NETLIFY_SITE_ID" --message "${GITHUB_SHA::7}"
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}

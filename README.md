@@ -71,6 +71,11 @@ Open http://localhost:5173. API docs are at http://localhost:8000/docs.
 | API | Render (free web service) | `render.yaml` blueprint; serves int8 ONNX models on CPU with no PyTorch, about 280 MB RAM, within the 512 MB limit |
 | Maps | MapTiler (free key) | set `VITE_MAPTILER_KEY` at build time and restrict the key to your Netlify domain; without a key, keyless Esri tiles are used |
 
+Continuous deployment: every push to `main` goes live without manual steps.
+
+- **API:** Render redeploys itself when it sees a new commit on `main`.
+- **Dashboard:** `.github/workflows/deploy-web.yml` builds `web/` and publishes it to Netlify whenever a push touches `web/`. It needs the repository secrets `NETLIFY_AUTH_TOKEN`, `NETLIFY_SITE_ID` and `VITE_MAPTILER_KEY`.
+
 Free-tier behaviour to know about:
 
 - **Sleep after 15 minutes idle.** Render's free tier sleeps the API, and the first request afterwards takes 30 to 60 s. The dashboard shows a "Starting the analysis server" banner and retries reads automatically.
